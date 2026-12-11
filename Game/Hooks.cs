@@ -23,12 +23,14 @@ namespace SE2ControlPanelFixes.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Sort = null!;
+    public static Feature Sort = null!, ExpandCollapse = null!;
 
     public static void Declare()
     {
         // Control Panel block list: A-Z by default, "Name" header toggles A-Z / Z-A only.
         Sort = Feature.Define("Control Panel sort: A-Z default, no unsorted", ControlPanelSort.Declare);
+        // "Collapse all" / "Expand all" buttons next to the show-hidden and grouping buttons.
+        ExpandCollapse = Feature.Define("Control Panel collapse/expand all buttons", ExpandCollapseButtons.Declare);
     }
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump). Nothing to poll yet.</summary>
