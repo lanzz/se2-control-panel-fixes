@@ -3,9 +3,11 @@
 #   run-game.ps1            build, deploy, launch
 #   run-game.ps1 -NoLaunch  build + deploy only (then start the game yourself, e.g. from Steam)
 #   run-game.ps1 -NoBuild   deploy + launch the last build
+#   run-game.ps1 -enableMultiplayer   launch with the game's -enableMultiplayer flag (worlds can be
+#                           hosted; the plugin then keeps the game's 2-level group limit)
 # Game folder: the retail Steam install - this machine's Game2Dir.local.props, else found through
 # Steam by tools\find-game.ps1 (then remembered in Game2Dir.local.props).
-param([switch]$NoBuild, [switch]$NoLaunch)
+param([switch]$NoBuild, [switch]$NoLaunch, [switch]$enableMultiplayer)
 $ErrorActionPreference = "Stop"
 
 $repo = $PSScriptRoot
@@ -51,12 +53,14 @@ Write-Host "Deployed: $deployed"
 Write-Host "Plugin log: $env:APPDATA\SpaceEngineers2\ControlPanelFixes\"
 Write-Host "Game log:   $env:APPDATA\SpaceEngineers2\Temp\Logs\"
 
+$extra = if ($enableMultiplayer) { " -enableMultiplayer" } else { "" }
+
 if ($NoLaunch) {
-    Write-Host "Not launching. Steam Launch Options alternative:  -plugins:`"$deployed`""
+    Write-Host "Not launching. Steam Launch Options alternative:  -plugins:`"$deployed`"$extra"
     exit 0
 }
 
-Write-Host "Launching: $gameExe"
+Write-Host "Launching: $gameExe$extra"
 # Quote the argument: a path with spaces is otherwise split by the OS argument parser.
 # Launching the exe directly is fine: the game asks Steam to relaunch it and -plugins: survives.
-Start-Process $gameExe -WorkingDirectory $gameDir -ArgumentList "`"-plugins:$deployed`""
+Start-Process $gameExe -WorkingDirectory $gameDir -ArgumentList "`"-plugins:$deployed`"$extra"
