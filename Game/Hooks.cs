@@ -43,8 +43,10 @@ internal static class Hooks
         DropFeedback = Feature.Define("Control Panel: mark invalid drop targets", Game.DropFeedback.Declare);
     }
 
-    /// <summary>Engine thread, 1 Hz (called by the plugin's pump). Nothing to poll yet.</summary>
+    /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>
     public static void Tick()
     {
+        // A refusal to host a world with deep groups waits for the load to finish, then shows.
+        DeepGuard.Run(DeepGroupsGuard.Tick);
     }
 }

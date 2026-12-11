@@ -2,6 +2,7 @@ using System.Reflection;
 using Keen.Game2.Client.UI.Library;
 using Keen.Game2.Client.UI.Library.Dialogs.OneOptionDialog;
 using Keen.Game2.Game.RuntimeSystems.GameSessions;
+using Keen.Game2.Simulation;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.VRage.Core.Services.GameSessions;
@@ -9,7 +10,6 @@ using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Localization;
 using Keen.VRage.Library.Utils;
 using SE2Core;
-using KTask = Keen.VRage.Library.Threading.Task;
 
 namespace SE2ControlPanelFixes.Game;
 
@@ -18,19 +18,21 @@ namespace SE2ControlPanelFixes.Game;
 /// let anyone nest groups deeper than the game's 2 levels:
 ///
 /// 1. SESSION MODE. GameSessionHostComponent.Init tells whether this local world is single player
-///    (Private) or joinable (game started with -enableMultiplayer); its Destroy, and the start of
-///    every world load (GameAppComponent.TransitionToGame), clear it. See <see cref="SessionMode"/>.
+///    (Private) or joinable (game started with -enableMultiplayer); its Destroy clears it, and so
+///    does the start of every world load, which covers joining a remote game (no local host).
+///    See <see cref="SessionMode"/>.
 ///
 /// 2. LOAD FIX. Saves store the group tree as nested SubGroups lists. The game's
 ///    CubeGridGroupsComponent.Init re-links ParentGroup only for the 2nd level, and Depth isn't
 ///    saved (it's derived from ParentGroup), so deeper groups would load parentless with Depth 1.
 ///    A postfix re-links every level. At vanilla depth this changes nothing.
 ///
-/// 3. REFUSING TO HOST. If a joinable world contains groups deeper than 2 levels, the session is
-///    switched to Private at once (closing the join window), and when TransitionToGame has
-///    finished building the world, a dialog explains the problem; after it is dismissed a
-///    TaskCanceledException aborts the load. The game's LoadGameAsync treats a cancellation as a
-///    failed load without showing its own error dialog and returns to the main menu.
+/// 3. REFUSING TO HOST. With -enableMultiplayer on, groups deeper than 2 levels are recorded as the
+///    server spawns the grids, the session is switched to Private (nobody can join), and the
+///    server's save loader is made to fail right after spawning, before the world is marked ready
+///    to simulate - the same way a missing save fails. A TaskCanceledException makes
+///    LoadGameAsync return to the main menu without its own error dialog; Tick then shows ours.
+///    How the load is made to fail is explained in <see cref="Declare"/>.
 /// </summary>
 internal static class DeepGroupsGuard
 {
@@ -38,6 +40,12 @@ internal static class DeepGroupsGuard
 
     private static FieldInfo? _hostedSessionTask;   // GameSessionHostComponent._hostedGameSessionTask
     private static MethodBase? _getSharedUI;        // GameAppComponent.GetSharedUI()
+    private static FieldInfo? _trState, _trThis;                // GameAppComponent.<TransitionToGame>d__N
+    private static FieldInfo? _sdState;                         // WorldSessionComponent.<SetDisplayName>d__N
+    private static Keen.VRage.Library.Threading.TaskCompletionSource? _gate;   // see Declare
+    private static FieldInfo? _isTransitioning;                 // GameAppComponent._isTransitioning (AtomicFlag)
+    private static WeakReference<object>? _app;                 // the GameAppComponent running the current load
+    private static List<string>? _pendingLines;                 // refusal to show once back in the main menu
 
     private readonly record struct TooDeep(Entity Grid, string Path);
 
@@ -51,8 +59,42 @@ internal static class DeepGroupsGuard
         f.Postfix(typeof(GameSessionHostComponent), "Init", typeof(DeepGroupsGuard), nameof(HostInitPostfix),
             args: new[] { typeof(GameSessionHostComponentObjectBuilder) });
         f.Postfix(typeof(GameSessionHostComponent), "Destroy", typeof(DeepGroupsGuard), nameof(HostDestroyPostfix));
-        f.Prefix("Keen.Game2.GameAppComponent", "TransitionToGame", typeof(DeepGroupsGuard), nameof(TransitionPrefix));
-        f.Postfix("Keen.Game2.GameAppComponent", "TransitionToGame", typeof(DeepGroupsGuard), nameof(TransitionPostfix));
+        // How a hosted world with deep groups is refused, cleanly, before the world runs:
+        // - GameAppComponent.TransitionToGame's first step marks the start of a load;
+        // - CubeGridGroupsComponent.Init (below) records deep groups as the server spawns the grids;
+        // - WorldSessionComponent.LoadWorldSession first collects a task from each save-game
+        //   listener, then spawns every grid, then starts SetDisplayName, and last awaits the
+        //   listeners' tasks - inside its own try/finally, before the session is marked ready for
+        //   simulation. With -enableMultiplayer on, the asset journal listener's task is made to
+        //   also wait on a gate; SetDisplayName's first step (grids spawned) opens the gate, or
+        //   fails it when deep groups were found. The game's own await then throws, and the failure
+        //   travels like its "Save does not exist": the server entity (with the spawned grids) is
+        //   destroyed and LoadGameAsync returns to the main menu (no dialog of its own for a
+        //   TaskCanceledException). Tick then shows ours.
+        //   (Failing a state machine's task from a patch doesn't work here: the world loads
+        //   without ever suspending, the game creates a method's task only once it suspends, and
+        //   state machines are structs we only get a copy of.)
+        // Async methods' entry stubs are tiny and the precompiled game inlines them into their
+        // callers, even across DLLs, so patches on them never run: these hook state machines
+        // (whose MoveNext has exception handling and is never inlined).
+        var app = f.NeedType("Keen.Game2.GameAppComponent");
+        var transition = StateMachine(f, app, "TransitionToGame");
+        if (transition != null)
+        {
+            _trState = f.NeedField(transition, "<>1__state");
+            _trThis = f.NeedField(transition, "<>4__this");
+            f.Prefix(transition, "MoveNext", typeof(DeepGroupsGuard), nameof(TransitionMoveNextPrefix));
+        }
+        var world = f.NeedType("Keen.Game2.Game.SessionComponents.WorldSessionComponent");
+        var setName = StateMachine(f, world, "SetDisplayName");
+        if (setName != null)
+        {
+            _sdState = f.NeedField(setName, "<>1__state");
+            f.Prefix(setName, "MoveNext", typeof(DeepGroupsGuard), nameof(SetDisplayNameMoveNextPrefix));
+        }
+        f.Postfix("Keen.Game2.Simulation.RuntimeSystems.Saves.AssetJournalSaveComponent",
+            "Keen.Game2.Simulation.RuntimeSystems.Saves.IWorldSessionSaveGameListener.OnGameLoading",
+            typeof(DeepGroupsGuard), nameof(OnGameLoadingPostfix));
         f.Postfix(typeof(CubeGridGroupsComponent), "Init", typeof(DeepGroupsGuard), nameof(GroupsInitPostfix));
         // The save loader's check for this component rejects any group nested more than 2 levels,
         // and the error makes it drop the WHOLE GRID from the world. It checks nothing else.
@@ -61,6 +103,7 @@ internal static class DeepGroupsGuard
 
         _hostedSessionTask = f.NeedField(typeof(GameSessionHostComponent), "_hostedGameSessionTask");
         _getSharedUI = f.NeedMethod("Keen.Game2.GameAppComponent", "GetSharedUI");
+        _isTransitioning = f.NeedField("Keen.Game2.GameAppComponent", "_isTransitioning");
     }
 
     // ------------------------------------------------------------------ session mode
@@ -75,8 +118,83 @@ internal static class DeepGroupsGuard
 
     private static void HostDestroyPostfix(GameSessionHostComponent __instance) => SessionMode.HostDestroyed(__instance);
 
-    private static void TransitionPrefix()
+    private static Type? StateMachine(Feature f, Type? owner, string method)
     {
+        var type = owner?.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
+            .FirstOrDefault(t => t.Name.StartsWith("<" + method + ">d__", StringComparison.Ordinal));
+        f.Need($"{owner?.Name}.{method} state machine", () => type != null);
+        return type;
+    }
+
+    /// <summary>GameAppComponent.TransitionToGame: only its first step runs at state -1 (resumed
+    /// steps carry their await's number) - a new load starts.</summary>
+    private static void TransitionMoveNextPrefix(object __instance)
+    {
+        if ((int)_trState!.GetValue(__instance)! != -1)
+            return;
+        StartOfLoad();
+        if (_trThis!.GetValue(__instance) is { } app)
+            _app = new WeakReference<object>(app);
+    }
+
+    /// <summary>The asset journal's part of loading a save. In a joinable game its task also waits
+    /// on the gate, which <see cref="SetDisplayNameMoveNextPrefix"/> resolves.</summary>
+    private static void OnGameLoadingPostfix(ref Keen.VRage.Library.Threading.Task __result)
+    {
+        if (!GameFeatureConfig.MultiplayerEnabled)
+            return;
+        _gate?.TrySetResult();
+        var gate = new Keen.VRage.Library.Threading.TaskCompletionSource("ControlPanelFixes host guard");
+        _gate = gate;
+        __result = Keen.VRage.Library.Threading.Task.AwaitAll(__result, gate.Task);
+    }
+
+    /// <summary>WorldSessionComponent.SetDisplayName, first step: while a save loads, every grid has
+    /// spawned by now and the save-game listeners haven't been awaited yet.</summary>
+    private static void SetDisplayNameMoveNextPrefix(object __instance)
+    {
+        if ((int)_sdState!.GetValue(__instance)! != -1 || _gate is not { } gate)
+            return;
+        _gate = null;
+        List<string> lines;
+        lock (Lock)
+            lines = Found.Select(t => GridName(t.Grid) + ": " + t.Path).ToList();
+        if (lines.Count == 0)
+        {
+            gate.TrySetResult();
+            return;
+        }
+        Log.Write($"Groups: refusing to host - {lines.Count} group(s) nested deeper than 2 levels:");
+        foreach (var line in lines)
+            Log.Write("   " + line);
+        _pendingLines = lines;
+        gate.TrySetException(new TaskCanceledException("Control Panel Fixes: this world has groups nested deeper than multiplayer allows."));
+    }
+
+    /// <summary>Engine thread, 1 Hz: once the failed load is back in the main menu, explains why.</summary>
+    public static void Tick()
+    {
+        if (_pendingLines is not { } lines || _app == null || !_app.TryGetTarget(out var app) || IsTransitioning(app))
+            return;
+        _pendingLines = null;
+        try
+        {
+            ShowRefusal(app, lines);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Groups: couldn't show the hosting refusal dialog: " + Feature.Describe(ex));
+        }
+    }
+
+    private static bool IsTransitioning(object app)
+        => _isTransitioning!.GetValue(app) is Keen.VRage.Library.Threading.AtomicFlag flag && flag.IsSet;
+
+    private static void StartOfLoad()
+    {
+        _pendingLines = null;
+        _gate?.TrySetResult();   // a gate left from a load that failed before it was resolved
+        _gate = null;
         SessionMode.Reset();
         lock (Lock)
         {
@@ -93,7 +211,7 @@ internal static class DeepGroupsGuard
         foreach (var root in __instance.RootGroups)
             LinkSubGroups(root);
 
-        if (!SessionMode.HostedJoinable)
+        if (!SessionMode.HostedJoinable && !GameFeatureConfig.MultiplayerEnabled)
             return;
         foreach (var root in __instance.RootGroups)
             CollectTooDeep(__instance.Entity, root);
@@ -176,45 +294,8 @@ internal static class DeepGroupsGuard
 
     // ------------------------------------------------------------------ refusal
 
-    private static void TransitionPostfix(object __instance, ref KTask __result)
-    {
-        if (Hooks.DeepGuard.On)
-            __result = Guard(__instance, __result);
-    }
-
-    private static async KTask Guard(object app, KTask load)
-    {
-        await load;
-
-        try
-        {
-            List<TooDeep> found;
-            lock (Lock)
-                found = Found.ToList();
-            if (found.Count == 0 || !SessionMode.HostedJoinable)
-                return;
-
-            var lines = found.Select(d => $"{SafeGridName(d.Grid)}: {d.Path}").ToList();
-            Log.Write($"Groups: refusing to host - {lines.Count} group(s) nested deeper than 2 levels:");
-            foreach (var line in lines)
-                Log.Write("   " + line);
-            await ShowRefusal(app, lines);
-        }
-        catch (Exception ex)
-        {
-            // Still refuse: the world is known to have deep groups at this point.
-            Log.Write("Groups: couldn't show the hosting refusal dialog: " + Feature.Describe(ex));
-        }
-        throw new TaskCanceledException("Control Panel Fixes: this world has groups nested deeper than multiplayer allows.");
-    }
-
-    private static string SafeGridName(Entity grid)
-    {
-        try { return GridName(grid); }
-        catch { return "(unnamed grid)"; }
-    }
-
-    private static async KTask ShowRefusal(object app, List<string> lines)
+    /// <summary>Shows the refusal over the main menu; OK or Escape closes it.</summary>
+    private static void ShowRefusal(object app, List<string> lines)
     {
         if (_getSharedUI!.Invoke(app, null) is not SharedUIComponent ui)
         {
@@ -240,21 +321,18 @@ internal static class DeepGroupsGuard
         });
 
         ui.CloseLoadingTransitionScreenIfNeeded();
-        var dismissed = Keen.VRage.Library.Threading.TaskCompletionSource<bool>.Create("ControlPanelFixes hosting refusal");
-        try
+        IDisposable? shown = null;
+        bool done = false;
+        void Close()
         {
-            var dialog = new OneOptionDialogViewModel(definition)
-            {
-                ConfirmAction = () => dismissed.TrySetResult(true),
-                EscapeAction = () => dismissed.TrySetResult(true),
-            };
-            using (ui.ShowDialog(dialog))
-                await dismissed.Task;
+            if (done)
+                return;
+            done = true;
+            try { shown?.Dispose(); }
+            catch (Exception ex) { Log.Write("Groups: closing the refusal dialog failed: " + Feature.Describe(ex)); }
         }
-        finally
-        {
-            dismissed.Dispose();
-        }
+        var dialog = new OneOptionDialogViewModel(definition) { ConfirmAction = Close, EscapeAction = Close };
+        shown = ui.ShowDialog(dialog);
     }
 
     /// <summary>Plain text as a LocKey: a key missing from the language files displays as itself.

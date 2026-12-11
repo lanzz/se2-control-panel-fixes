@@ -37,8 +37,8 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   row under the cursor turns red when the drop isn't allowed there.
 - **No hosting of worlds with deep groups.** Players without the plugin can't edit groups deeper
   than 2 levels correctly, so a world started with `-enableMultiplayer` keeps the game's normal
-  2-level limit. If such a world already contains deeper groups, a dialog lists them and the game
-  returns to the main menu instead of hosting it.
+  2-level limit. If such a world already contains deeper groups, loading it stops before the
+  world starts, the game returns to the main menu, and a dialog lists the groups that are too deep.
 
 ## Keys
 
