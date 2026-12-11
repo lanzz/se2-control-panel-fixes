@@ -29,6 +29,14 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   between A-Z and Z-A only. The order itself is the game's own (name only, at every level).
 - **Collapse all / Expand all buttons.** Two new buttons in the block list heading, next to the
   show-hidden and grouping buttons: collapse or expand every grid and group in the list at once.
+- **Groups nested up to 10 levels (single player).** The game allows a group inside a group, but
+  no deeper. In single player this plugin lets you nest groups up to 10 levels, by dragging or
+  with the grouping button. Drops that would go past 10 levels, or put a group inside itself, are
+  refused like any other invalid drop.
+- **No hosting of worlds with deep groups.** Players without the plugin can't edit groups deeper
+  than 2 levels correctly, so a world started with `-enableMultiplayer` keeps the game's normal
+  2-level limit. If such a world already contains deeper groups, a dialog lists them and the game
+  returns to the main menu instead of hosting it.
 
 ## Keys
 
@@ -37,6 +45,8 @@ None.
 ## Known limits
 
 - Prototype: single player only unless stated otherwise.
+- A world saved with groups deeper than 2 levels needs this plugin to stay fully editable. Without
+  it the game still shows them, but editing those groups can fail or leave empty groups behind.
 - Built against Space Engineers 2 4.1.1.90 (Steam). A game update can break it.
 
 ## Logs

@@ -23,7 +23,7 @@ namespace SE2ControlPanelFixes.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Sort = null!, ExpandCollapse = null!;
+    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!;
 
     public static void Declare()
     {
@@ -31,6 +31,14 @@ internal static class Hooks
         Sort = Feature.Define("Control Panel sort: A-Z default, no unsorted", ControlPanelSort.Declare);
         // "Collapse all" / "Expand all" buttons next to the show-hidden and grouping buttons.
         ExpandCollapse = Feature.Define("Control Panel collapse/expand all buttons", ExpandCollapseButtons.Declare);
+        // Refuse hosting (-enableMultiplayer) a world whose groups are nested deeper than vanilla's 2 levels.
+        DeepGuard = Feature.Define("Deep groups: hosting guard", DeepGroupsGuard.Declare);
+        // Groups nested up to 10 levels, single player only. Needs the guard: without it a deep world could be hosted.
+        DeepGroups = Feature.Define("Deep groups: up to 10 levels in single player", f =>
+        {
+            DeepGroupsServer.Declare(f);
+            DeepGroupsClient.Declare(f);
+        }, DeepGuard);
     }
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump). Nothing to poll yet.</summary>
