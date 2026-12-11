@@ -23,7 +23,7 @@ namespace SE2ControlPanelFixes.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!;
+    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!, DropFeedback = null!;
 
     public static void Declare()
     {
@@ -39,6 +39,8 @@ internal static class Hooks
             DeepGroupsServer.Declare(f);
             DeepGroupsClient.Declare(f);
         }, DeepGuard);
+        // Control Panel drag and drop: mark the row under the cursor red when the drop isn't allowed there.
+        DropFeedback = Feature.Define("Control Panel: mark invalid drop targets", Game.DropFeedback.Declare);
     }
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump). Nothing to poll yet.</summary>

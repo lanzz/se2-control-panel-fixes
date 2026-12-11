@@ -33,6 +33,8 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   no deeper. In single player this plugin lets you nest groups up to 10 levels, by dragging or
   with the grouping button. Drops that would go past 10 levels, or put a group inside itself, are
   refused like any other invalid drop.
+- **Invalid drop targets are marked.** While dragging blocks or groups in the Control Panel, the
+  row under the cursor turns red when the drop isn't allowed there.
 - **No hosting of worlds with deep groups.** Players without the plugin can't edit groups deeper
   than 2 levels correctly, so a world started with `-enableMultiplayer` keeps the game's normal
   2-level limit. If such a world already contains deeper groups, a dialog lists them and the game
