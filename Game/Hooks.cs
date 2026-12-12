@@ -23,7 +23,7 @@ namespace SE2ControlPanelFixes.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!, DropFeedback = null!, ScrollAnchor = null!;
+    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!, DropFeedback = null!, ScrollAnchor = null!, BatchRename = null!;
 
     public static void Declare()
     {
@@ -43,6 +43,8 @@ internal static class Hooks
         DropFeedback = Feature.Define("Control Panel: mark invalid drop targets", Game.DropFeedback.Declare);
         // Expanding/collapsing rebuilds every row of the list; keep the visible rows where they were.
         ScrollAnchor = Feature.Define("Control Panel: keep scroll position on expand/collapse", Game.ScrollAnchor.Declare);
+        // Centre panel: rename several selected blocks of the same type at once, optionally numbered.
+        BatchRename = Feature.Define("Control Panel: batch rename", Game.BatchRename.Declare);
     }
 
     /// <summary>Engine thread, 1 Hz (called by the plugin's pump).</summary>

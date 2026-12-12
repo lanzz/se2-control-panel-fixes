@@ -38,6 +38,11 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 - **The list keeps its place when expanding or collapsing.** Expanding or collapsing a group or
   grid (or using Collapse all / Expand all) no longer makes the list jump: the rows you were
   looking at stay where they were on screen.
+- **Batch rename.** Select two or more blocks of the same type (no groups) and a "Batch rename"
+  form appears at the top of the block properties: type a name and press Rename to give it to
+  every selected block. With "Add sequential numbers" on, the blocks are numbered in the order
+  they appear in the list ("Light 1", "Light 2", ...), zero-padded to the largest number
+  ("Light 001" ... "Light 188").
 - **No hosting of worlds with deep groups.** Players without the plugin can't edit groups deeper
   than 2 levels correctly, so a world started with `-enableMultiplayer` keeps the game's normal
   2-level limit. If such a world already contains deeper groups, loading it stops before the
