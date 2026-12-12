@@ -41,11 +41,13 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
 - **The list keeps its place when expanding or collapsing.** Expanding or collapsing a group or
   grid (or using Collapse all / Expand all) no longer makes the list jump: the rows you were
   looking at stay where they were on screen.
-- **Batch rename.** Select two or more blocks of the same type (no groups) and a "Batch rename"
-  form appears at the top of the block properties: type a name and press Rename to give it to
-  every selected block. With "Add sequential numbers" on, the blocks are numbered in the order
-  they appear in the list ("Light 1", "Light 2", ...), zero-padded to the number of digits needed
-  for the selection ("Light 001" ... "Light 188").
+- **Batch rename.** Select two or more related blocks (no groups) and a "Batch rename" form
+  appears at the top of the block properties: type a name and press Rename to give it to every
+  selected block. Blocks are related if they are sizes of the same block (small and large hydrogen
+  thrusters) or share a block group in the build menu (interior and corner lights). With "Add
+  sequential numbers" on, the blocks are numbered in the order they appear in the list ("Light 1",
+  "Light 2", ...), zero-padded to the number of digits needed for the selection ("Light 001" ...
+  "Light 188").
 
 ## Keys
 

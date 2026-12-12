@@ -8,13 +8,15 @@ using Avalonia.VisualTree;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel.Views;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel.PropertyElements;
+using Keen.Game2.Simulation.StreamedUI.Categories;
+using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using SE2Core;
 
 namespace SE2ControlPanelFixes.Game;
 
 /// <summary>
 /// "Batch rename" in the Control Panel's centre panel (BlockControlsScreen). When two or more
-/// blocks of the same type are selected (no groups, no grids), a small panel at the top of the
+/// related blocks (see <see cref="AreRelated"/>) are selected (no groups, no grids), a small panel at the top of the
 /// block properties list offers a name, an "Add sequential numbers" toggle and a Rename button.
 /// Rename gives every selected block that name - with " 1", " 2", ... (zero-padded to the largest number's width) in the order the blocks are
 /// listed in the block list, if the toggle is on - the same way a rename typed into a block row
@@ -272,24 +274,55 @@ internal static class BatchRename
         UpdateButton(widget);
     }
 
-    /// <summary>The selected blocks if they are two or more blocks of the same type and nothing
+    /// <summary>The selected blocks if they are two or more related blocks and nothing
     /// else (no groups, no grids) is selected; otherwise null.</summary>
     private static List<ControlPanelEntityViewModel>? SelectedBlocks(ControlPanelViewModel? vm)
     {
         if (vm == null || vm.BlockTerminalSelection.Count < 2)
             return null;
         var blocks = new List<ControlPanelEntityViewModel>(vm.BlockTerminalSelection.Count);
-        object? type = null;
+        var types = new HashSet<CubeBlockDefinition>(ReferenceEqualityComparer.Instance);
         foreach (var item in vm.BlockTerminalSelection)
         {
             if (item is not ControlPanelEntityViewModel block || block.VisualsDetailModel?.BlockDefinition is not { } definition)
                 return null;
-            type ??= definition;
-            if (!ReferenceEquals(type, definition))
-                return null;
+            types.Add(definition);
             blocks.Add(block);
         }
-        return blocks;
+        return AreRelated(types) ? blocks : null;
+    }
+
+    /// <summary>Whether block types belong together, going by the game's own build menu data: they
+    /// are one type, or all sizes of one block kind (small and large hydrogen thrusters), or there
+    /// is a block group that contains all of them (interior and corner lights). A type without a
+    /// kind is only related to itself.</summary>
+    private static bool AreRelated(IReadOnlyCollection<CubeBlockDefinition> types)
+    {
+        if (types.Count < 2)
+            return true;
+        var kinds = new HashSet<BlockKindDefinition>(ReferenceEqualityComparer.Instance);
+        foreach (var type in types)
+        {
+            if (type.BlockKind is not { } kind)
+                return false;
+            kinds.Add(kind);
+        }
+        if (kinds.Count == 1)
+            return true;
+
+        HashSet<BlockGroupDefinition>? shared = null;
+        foreach (var kind in kinds)
+        {
+            if (kind.BlockGroups.IsDefaultOrEmpty)
+                return false;
+            if (shared == null)
+                shared = new HashSet<BlockGroupDefinition>(kind.BlockGroups, ReferenceEqualityComparer.Instance);
+            else
+                shared.IntersectWith(kind.BlockGroups);
+            if (shared.Count == 0)
+                return false;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ renaming
