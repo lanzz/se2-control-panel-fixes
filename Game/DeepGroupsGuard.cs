@@ -5,7 +5,6 @@ using Keen.Game2.Game.RuntimeSystems.GameSessions;
 using Keen.Game2.Simulation;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
-using Keen.VRage.Core.Services.GameSessions;
 using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Localization;
 using Keen.VRage.Library.Utils;
@@ -28,9 +27,9 @@ namespace SE2ControlPanelFixes.Game;
 ///    A postfix re-links every level. At vanilla depth this changes nothing.
 ///
 /// 3. REFUSING TO HOST. With -enableMultiplayer on, groups deeper than 2 levels are recorded as the
-///    server spawns the grids, the session is switched to Private (nobody can join), and the
-///    server's save loader is made to fail right after spawning, before the world is marked ready
-///    to simulate - the same way a missing save fails. A TaskCanceledException makes
+///    server spawns the grids, and the server's save loader is made to fail right after spawning,
+///    before the world is marked ready to simulate - the same way a missing save fails. The world
+///    never runs, so nobody can join it. A TaskCanceledException makes
 ///    LoadGameAsync return to the main menu without its own error dialog; Tick then shows ours.
 ///    How the load is made to fail is explained in <see cref="Declare"/>.
 /// </summary>
@@ -38,7 +37,6 @@ internal static class DeepGroupsGuard
 {
     private const int ListedGroups = 5;
 
-    private static FieldInfo? _hostedSessionTask;   // GameSessionHostComponent._hostedGameSessionTask
     private static MethodBase? _getSharedUI;        // GameAppComponent.GetSharedUI()
     private static FieldInfo? _trState, _trThis;                // GameAppComponent.<TransitionToGame>d__N
     private static FieldInfo? _sdState;                         // WorldSessionComponent.<SetDisplayName>d__N
@@ -52,7 +50,6 @@ internal static class DeepGroupsGuard
     private static readonly object Lock = new();
     private static readonly List<TooDeep> Found = new();
     private static readonly HashSet<Guid> Seen = new();
-    private static bool _joiningClosed;
 
     public static void Declare(Feature f)
     {
@@ -101,7 +98,6 @@ internal static class DeepGroupsGuard
         f.Prefix("Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeGridGroupsComponentValidator", "Validate",
             typeof(DeepGroupsGuard), nameof(ValidatePrefix));
 
-        _hostedSessionTask = f.NeedField(typeof(GameSessionHostComponent), "_hostedGameSessionTask");
         _getSharedUI = f.NeedMethod("Keen.Game2.GameAppComponent", "GetSharedUI");
         _isTransitioning = f.NeedField("Keen.Game2.GameAppComponent", "_isTransitioning");
     }
@@ -143,9 +139,15 @@ internal static class DeepGroupsGuard
     {
         if (!GameFeatureConfig.MultiplayerEnabled)
             return;
+        // A save starts loading and no grid has spawned yet: start a fresh search. (Not only at
+        // TransitionToGame's first step - the precompiled game can bypass patches on a first step,
+        // and a stale finding would refuse every later world.)
+        ResetFindings();
+        _pendingLines = null;
         _gate?.TrySetResult();
         var gate = new Keen.VRage.Library.Threading.TaskCompletionSource("ControlPanelFixes host guard");
         _gate = gate;
+        Log.Write("Groups: loading a save with -enableMultiplayer on - checking for groups deeper than 2 levels.");
         __result = Keen.VRage.Library.Threading.Task.AwaitAll(__result, gate.Task);
     }
 
@@ -196,11 +198,15 @@ internal static class DeepGroupsGuard
         _gate?.TrySetResult();   // a gate left from a load that failed before it was resolved
         _gate = null;
         SessionMode.Reset();
+        ResetFindings();
+    }
+
+    private static void ResetFindings()
+    {
         lock (Lock)
         {
             Found.Clear();
             Seen.Clear();
-            _joiningClosed = false;
         }
     }
 
@@ -235,17 +241,9 @@ internal static class DeepGroupsGuard
     {
         if (group.GetDepth() > GroupRules.VanillaMaxDepth)
         {
-            bool first;
             lock (Lock)
-            {
-                if (!Seen.Add(group.Id))
-                    return;
-                Found.Add(new TooDeep(grid, PathOf(group)));
-                first = !_joiningClosed;
-                _joiningClosed = true;
-            }
-            if (first && SessionMode.Host is { } host)
-                CloseJoining(host);
+                if (Seen.Add(group.Id))
+                    Found.Add(new TooDeep(grid, PathOf(group)));
             return;
         }
         foreach (var sub in group.SubGroups)
@@ -275,22 +273,6 @@ internal static class DeepGroupsGuard
     }
 
     private static bool _loggedValidation;
-
-    /// <summary>Makes the hosted session non-joinable while the refusal is pending.</summary>
-    private static async void CloseJoining(GameSessionHostComponent host)
-    {
-        try
-        {
-            var task = (Keen.VRage.Library.Threading.Task<IHostedGameSession>)_hostedSessionTask!.GetValue(host)!;
-            var session = await task;
-            session.SetJoinableType(JoinableSessionType.Private);
-            Log.Write("Groups: this world has groups deeper than 2 levels - the session was made private (nobody can join).");
-        }
-        catch (Exception ex)
-        {
-            Log.Write("Groups: couldn't make the session private: " + Feature.Describe(ex));
-        }
-    }
 
     // ------------------------------------------------------------------ refusal
 
