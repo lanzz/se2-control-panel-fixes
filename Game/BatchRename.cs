@@ -6,9 +6,11 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel;
+using Keen.Game2.Client.UI.TerminalScreen.ControlPanel.BlockDetails;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel.Views;
 using Keen.Game2.Client.UI.TerminalScreen.ControlPanel.PropertyElements;
 using Keen.Game2.Simulation.StreamedUI.Categories;
+using Keen.Game2.Simulation.StreamedUI.Terminal.ControlPanel.BlockDetails;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using SE2Core;
 
@@ -66,6 +68,22 @@ internal static class BatchRename
     {
         // Runs once the screen has built its layout (in its constructor) and whenever its view model changes.
         f.Postfix(typeof(BlockControlsScreen), "OnDataContextChanged", typeof(BatchRename), nameof(DataContextPostfix));
+        f.Postfix(typeof(ModelDispatcher), nameof(ModelDispatcher.Init), typeof(BatchRename), nameof(DispatcherInitPostfix));
+    }
+
+    /// <summary>
+    /// Keeps the properties panel from copying one block's name to the whole selection.
+    /// With several blocks selected, the panel has its own copy of each block's data, separate from
+    /// the list rows', and a ModelDispatcher per data type copies every change of the first block's
+    /// copy to the others. A rename reaches those copies a moment later, through the server, so after
+    /// a numbered rename the first block's "... 01" was sent out again as everybody's name. The name
+    /// is the only writable member of BlockVisualsBlockDetailModel and the panel has no field for it,
+    /// so that one dispatcher is simply left unsubscribed; the others (Show on HUD, ...) still work.
+    /// </summary>
+    private static void DispatcherInitPostfix(ModelDispatcher __instance)
+    {
+        if (__instance.DispatcherViewModel is BlockVisualsBlockDetailModel)
+            __instance.ClearModelSubscriptions();
     }
 
     private static void DataContextPostfix(BlockControlsScreen __instance)
