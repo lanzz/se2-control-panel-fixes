@@ -35,6 +35,9 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   refused like any other invalid drop.
 - **Invalid drop targets are marked.** While dragging blocks or groups in the Control Panel, the
   row under the cursor turns red when the drop isn't allowed there.
+- **The list keeps its place when expanding or collapsing.** Expanding or collapsing a group or
+  grid (or using Collapse all / Expand all) no longer makes the list jump: the rows you were
+  looking at stay where they were on screen.
 - **No hosting of worlds with deep groups.** Players without the plugin can't edit groups deeper
   than 2 levels correctly, so a world started with `-enableMultiplayer` keeps the game's normal
   2-level limit. If such a world already contains deeper groups, loading it stops before the
@@ -49,7 +52,7 @@ None.
 - Prototype: single player only unless stated otherwise.
 - A world saved with groups deeper than 2 levels needs this plugin to stay fully editable. Without
   it the game still shows them, but editing those groups can fail or leave empty groups behind.
-- Built against Space Engineers 2 4.1.1.90 (Steam). A game update can break it.
+- Built against Space Engineers 2 4.1.1.97 (Steam). A game update can break it.
 
 ## Logs
 
