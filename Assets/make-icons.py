@@ -1,8 +1,9 @@
-"""Generates the Control Panel "collapse all" / "expand all" icons (Assets/*.png).
+"""Generates the plugin's icons (Assets/*.png): Control Panel "collapse all" / "expand all", inventory "sort".
 
 Matches the game's MainMenuData\\UI\\Terminal\\show-icon.png: 256x256, transparent background,
 colour #94AFB6 (its centre pixel). Anti-aliased by supersampling; colour stays constant and
-coverage goes into alpha (straight alpha, standard PNG).
+coverage goes into alpha (straight alpha, standard PNG). The sort icon is drawn smaller (64x64),
+as it is shown at about 17 px.
 
 Run: python make-icons.py   (writes next to this script; standard library only)
 """
@@ -77,6 +78,31 @@ def render(tris):
     return rows
 
 
+# Sort icon, in 64x64 units: three bars getting shorter, and a small down arrow on their right.
+SORT_SIZE = 64
+SORT_BARS = ((4, 8, 42, 16), (4, 28, 32, 36), (4, 48, 22, 56))   # left, top, right, bottom
+SORT_SHAFT = (49, 8, 55, 46)
+SORT_HEAD = [(52, 58), (42, 44), (62, 44)]
+
+
+def in_sort_icon(x, y):
+    return (any(l <= x < r and t <= y < b for l, t, r, b in SORT_BARS + (SORT_SHAFT,))
+            or inside_triangle(x, y, SORT_HEAD))
+
+
+def render_sort():
+    rows = []
+    for py in range(SORT_SIZE):
+        row = bytearray()
+        for px in range(SORT_SIZE):
+            hits = sum(in_sort_icon(px + (sx + 0.5) / SAMPLES, py + (sy + 0.5) / SAMPLES)
+                       for sy in range(SAMPLES) for sx in range(SAMPLES))
+            alpha = round(255 * hits / (SAMPLES * SAMPLES))
+            row += bytes(COLOUR + (alpha,)) if alpha else b"\0\0\0\0"
+        rows.append(bytes(row))
+    return rows
+
+
 def write_png(path, rows):
     raw = b"".join(b"\0" + r for r in rows)
 
@@ -85,7 +111,7 @@ def write_png(path, rows):
 
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n"
-                + chunk(b"IHDR", struct.pack(">IIBBBBB", SIZE, SIZE, 8, 6, 0, 0, 0))
+                + chunk(b"IHDR", struct.pack(">IIBBBBB", len(rows[0]) // 4, len(rows), 8, 6, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw, 9))
                 + chunk(b"IEND", b""))
 
@@ -95,3 +121,5 @@ if __name__ == "__main__":
     for name, to_line in (("collapse-all.png", True), ("expand-all.png", False)):
         write_png(os.path.join(here, name), render(shapes(to_line)))
         print("wrote", name)
+    write_png(os.path.join(here, "sort.png"), render_sort())
+    print("wrote sort.png")

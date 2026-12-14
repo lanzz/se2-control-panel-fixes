@@ -122,7 +122,8 @@ internal static class ExpandCollapseButtons
         }
     }
 
-    private static IImage LoadIcon(string file)
+    /// <summary>An embedded icon as an image the game can draw. UI thread; keep the result.</summary>
+    internal static IImage LoadIcon(string file)
     {
         using var stream = typeof(ExpandCollapseButtons).Assembly.GetManifestResourceStream("SE2ControlPanelFixes.Assets." + file)
             ?? throw new FileNotFoundException("Embedded icon missing: " + file);

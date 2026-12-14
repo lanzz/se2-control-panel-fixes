@@ -1,6 +1,6 @@
 # SE2ControlPanelFixes
 
-Space Engineers 2 prototype plugin: fixes for the terminal Control Panel.
+Space Engineers 2 prototype plugin: fixes for the terminal Control Panel and inventories.
 
 ## Before you run it
 
@@ -48,6 +48,16 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   sequential numbers" on, the blocks are numbered in the order they appear in the list ("Light 1",
   "Light 2", ...), zero-padded to the number of digits needed for the selection ("Light 001" ...
   "Light 188").
+- **Sort button for inventories.** Every inventory heading in the terminal has a button to the
+  right of its capacity bar. It sorts that inventory by category, then by name, and combines stacks
+  of the same item. The categories, in order: hand tools and weapons; ammo; consumables (medkits,
+  suit batteries, oxygen and hydrogen refills); ores and ice; components you can make in the
+  backpack; then those made in the smelter, assembler, refinery and fabricator; power cells and
+  modules; anything that fits no other category; block schematics; and datapads last. They are read
+  from the game's own data, and an item goes in the first category that fits. The new
+  order shows at once; the items are then moved one at a time in the background, the same way as
+  when you drag them yourself. If you close the screen before that's done, press the button again to
+  finish.
 
 ## Keys
 
