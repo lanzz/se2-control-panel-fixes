@@ -58,6 +58,15 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   order shows at once; the items are then moved one at a time in the background, the same way as
   when you drag them yourself. If you close the screen before that's done, press the button again to
   finish.
+- **Seat toolbars stay put.** The game shows a cockpit's toolbar under its settings only while that
+  cockpit is selected, so dragging a block onto the toolbar (which selects the dragged block) makes
+  it disappear. With this plugin the toolbar has its own row at the bottom of the centre panel, with
+  a dropdown of every cockpit, control seat or other block with a toolbar on the grid, listed as
+  "Grid name > Block name". Showing a toolbar shortens the block settings list rather than moving
+  it. Selecting blocks in the list no longer changes the toolbar; only the dropdown does. If you're
+  sitting in a seat, its toolbar is shown when you open the Control Panel; otherwise pick one from "Select cockpit to edit
+  toolbar". Drag blocks or groups onto a slot to add an action, click a slot to change it, and
+  right-click to clear it, as before. The × button next to the dropdown puts the toolbar away again.
 
 ## Keys
 
