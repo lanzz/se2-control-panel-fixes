@@ -58,6 +58,11 @@ Prefer starting from Steam? Add this to the game's Launch Options instead:
   order shows at once; the items are then moved one at a time in the background, the same way as
   when you drag them yourself. If you close the screen before that's done, press the button again to
   finish.
+- **Inventories stay in place while you move items.** The game sorts the Inventory tab's containers
+  again at every item change, so they jump around as they empty and fill. Now they are sorted only
+  when you open the tab or pick another grid, by the game's own rules (empty ones last, then by
+  name). Containers with the same name are ordered by their place in the grid, so their order is the
+  same every time.
 - **Seat toolbars stay put.** The game shows a cockpit's toolbar under its settings only while that
   cockpit is selected, so dragging a block onto the toolbar (which selects the dragged block) makes
   it disappear. With this plugin the toolbar has its own row at the bottom of the centre panel, with

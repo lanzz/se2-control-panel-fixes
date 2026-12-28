@@ -23,7 +23,7 @@ namespace SE2ControlPanelFixes.Game;
 [FeatureDeclarations]
 internal static class Hooks
 {
-    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!, DropFeedback = null!, ScrollAnchor = null!, BatchRename = null!, InventorySort = null!, SeatToolbar = null!;
+    public static Feature Sort = null!, ExpandCollapse = null!, DeepGuard = null!, DeepGroups = null!, DropFeedback = null!, ScrollAnchor = null!, BatchRename = null!, InventorySort = null!, InventoryOrder = null!, SeatToolbar = null!;
 
     public static void Declare()
     {
@@ -47,6 +47,8 @@ internal static class Hooks
         BatchRename = Feature.Define("Control Panel: batch rename", Game.BatchRename.Declare);
         // Inventories: a button in each heading sorts that inventory by category, then name.
         InventorySort = Feature.Define("Inventory: sort button", Game.InventorySort.Declare);
+        // Inventory tab: containers keep their place while items move; sorted when opened or on a grid change.
+        InventoryOrder = Feature.Define("Inventory: keep container order", Game.InventoryOrder.Declare);
         // Centre panel: the seat toolbar gets its own row with a seat dropdown, independent of the selection.
         SeatToolbar = Feature.Define("Control Panel: seat toolbar dropdown", Game.SeatToolbar.Declare);
     }
